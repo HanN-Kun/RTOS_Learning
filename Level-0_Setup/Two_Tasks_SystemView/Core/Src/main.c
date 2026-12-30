@@ -266,6 +266,7 @@ void StartDefaultTask(void *argument)
 {
   /* USER CODE BEGIN 5 */
   /* Infinite loop */
+	vTaskDelete(NULL);
   for(;;)
   {
     osDelay(1);
