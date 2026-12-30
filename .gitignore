@@ -1,30 +1,31 @@
 # STM32CubeIDE
-Debug
-Release
-.metadata
-.settings
+Debug/
+Release/
+.metadata/
+.settings/
 
 # ESP-IDF
-build
-managed_components
+build/
+managed_components/
 sdkconfig.old
 
 # Derleme çıktıları
-.o
-.d
-.su
-.elf
-.bin
-.hex
-.map
+*.o
+*.d
+*.su
+*.elf
+*.bin
+!*_trace.bin
+*.hex
+*.map
 
 # SystemView kayıtları
-.SVDat
+*.SVDat
 
 # Editör ve sistem dosyaları
-.vscode
-.devcontainer
+.vscode/
+.devcontainer/
 .clangd
-.launch
+*.launch
 Thumbs.db
 .DS_Store
