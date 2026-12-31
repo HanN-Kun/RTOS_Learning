@@ -11,7 +11,7 @@ The goal is to understand how an RTOS really behaves, not only to call its funct
 - **RTOS:** FreeRTOS, using the native API
 - **Tracing:** Percepio TraceRecorder and Percepio View, over the on-board ST-LINK
 - **Language:** C
-- **Parts used so far:** one external LED, a 330 Ω resistor, breadboard, jumper wires, the on-board LED (LD2) and button (B1)
+- **Parts used so far:** one external LED, a 330 Ω resistor, breadboard, jumper wires, the on-board LED (LD2) and button (B1), a potentiometer, an LDR and a 10 kΩ resistor
 
 ## Roadmap
 
@@ -19,7 +19,7 @@ The goal is to understand how an RTOS really behaves, not only to call its funct
 |---|---|---|
 | 0 | Setup: two tasks and tracing | Done |
 | 1 | Task priority and preemption | Done |
-| 2 | Queues and interrupts | Planned |
+| 2 | Queues and interrupts | Done |
 | 3 | Mutex and priority inversion | Planned |
 | 4 | Semaphores, task notifications, event groups, software timers | Planned |
 | 5 | STM32 final project: stepper motor controller | Planned |
@@ -33,7 +33,7 @@ Folder: [`Level-0_Setup`](Level-0_Setup)
 |---|---|---|
 | [`Two_Tasks_SystemView`](Level-0_Setup/Two_Tasks_SystemView) | Blinks two LEDs at different speeds, each from its own task | Task creation, blocking delays, idle task, task deletion, tracing |
 
-The folder name comes from the first plan to use SegGER SystemView. The project uses Percepio View instead.
+The folder name comes from the first plan to use SEGGER SystemView. The project uses Percepio View instead.
 
 | Task | Action | Period |
 |---|---|---|
@@ -115,6 +115,61 @@ The external LED is wired as in Level 0. The button is B1 on the board (PC13, ac
 
 The CPU load reaches 100% while `Work` is running.
 
+## Level 2: Queues and interrupts
+
+Folder: [`Level-2_Queue_Interrupt`](Level-2_Queue_Interrupt)
+
+| Project | What it does | Concepts |
+|---|---|---|
+| [`Sensor_Data_Logger`](Level-2_Queue_Interrupt/Sensor_Data_Logger) | Reads two analog sensors and sends the values to a logger task through a queue | Queues, blocking receive, producer and consumer, ADC, UART |
+| [`Timer_Interrupt_Logger`](Level-2_Queue_Interrupt/Timer_Interrupt_Logger) | Same data flow, but a hardware timer interrupt wakes the sensor task | Interrupts, task notifications, `FromISR` API, deferred processing, ISR tracing |
+
+```
+Sensor_Data_Logger:      vTaskDelay --> Sensor --> Queue --> Logger --> UART
+Timer_Interrupt_Logger:  TIM2 ISR   --> Sensor --> Queue --> Logger --> UART
+```
+
+| Task | Action | Priority |
+|---|---|---|
+| `Sensor` | Reads the potentiometer and the LDR every 500 ms | 2 |
+| `Logger` | Waits on the queue and prints each reading over UART | 1 |
+
+The interrupt is kept short. It reads no sensor and only notifies `Sensor`, which does the work in task context.
+
+### Wiring
+
+| Part | Board pin | Notes |
+|---|---|---|
+| Potentiometer | A0 (PA0) | Middle leg to A0, outer legs to 3V3 and GND |
+| LDR | A1 (PA1) | 3V3 → LDR → A1 → 10 kΩ → GND |
+| UART | USART2 (PA2, PA3) | Virtual COM port over ST-LINK, 115200 8N1 |
+
+Output in a serial terminal:
+
+```
+Pot: <value>  LDR: <value>
+```
+
+### What the trace shows: queue
+
+![Queue overview](Images/Image-8.png)
+
+*`Logger` blocks on the empty queue and returns when `Sensor` sends data, about every 500 ms.*
+
+![Queue detail](Images/Image-9.png)
+
+*One cycle: `Sensor` sends, `Logger` becomes ready, then runs after `Sensor` blocks.*
+
+### What the trace shows: timer interrupt
+
+![Interrupt overview](Images/Image-10.png)
+
+*`TIM2_ISR` notifies `Sensor`, which then feeds the queue.*
+
+![Interrupt detail](Images/Image-11.png)
+
+*`TIM2_ISR`, then `Sensor`, then `Logger`. `Sensor` starts about 0.1 ms after the interrupt begins.*
+
 ## How to build and flash a project
 
 1. Install STM32CubeMX and STM32CubeIDE.
@@ -143,8 +198,11 @@ RTOS_Learning/
 ├── Images/
 ├── Level-0_Setup/
 │   └── Two_Tasks_SystemView/
-└── Level-1_Tasks/
-    └── Led_Switch_Priority/
+├── Level-1_Tasks/
+│   └── Led_Switch_Priority/
+└── Level-2_Queue_Interrupt/
+    ├── Sensor_Data_Logger/
+    └── Timer_Interrupt_Logger/
 ```
 
 Build output and local editor files are excluded through `.gitignore`. TraceRecorder is Percepio's library and keeps its own license inside each `TraceRecorder` folder.
